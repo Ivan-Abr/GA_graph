@@ -1,18 +1,3 @@
-"""
-main.py
--------
-Точка входа для экспериментов с раскраской графа.
-
-Что здесь есть:
-  • Генераторы тестовых графов.
-  • Функция запуска одного эксперимента (один алгоритм, один граф).
-  • Функция сравнительного эксперимента (оба ГА по нескольким размерностям).
-  • Построение графиков:
-      – Зависимость времени от размерности графа.
-      – Зависимость числа конфликтов (целевой функции) от номера поколения.
-
-В будущем сюда будет встроена графическая оболочка (GUI).
-"""
 
 import random
 import time
@@ -25,6 +10,7 @@ import matplotlib.gridspec as gridspec
 from fitness import count_conflicts, is_valid_coloring, num_colors_used
 from ga_generational import run_generational_ga
 from ga_steady_state import run_steady_state_ga
+from draw_graph import draw_two_algo_results, draw_comparison
 
 
 # ===========================================================================
@@ -301,9 +287,9 @@ if __name__ == "__main__":
     # ------------------------------------------------------------------
     # ПАРАМЕТРЫ ЭКСПЕРИМЕНТА — меняйте здесь
     # ------------------------------------------------------------------
-    DEMO_GRAPH_SIZE  = 40       # вершин для демонстрации сходимости
+    DEMO_GRAPH_SIZE  = 15       # вершин для демонстрации сходимости
     N_COLORS         = 4        # число цветов
-    EDGE_PROB        = 0.4      # плотность рёбер
+    EDGE_PROB        = 0.2      # плотность рёбер
     POPULATION_SIZE  = 80
     MAX_GENERATIONS  = 400
     N_RUNS           = 5        # запусков для статистики
@@ -341,6 +327,40 @@ if __name__ == "__main__":
 
     print_result("Генерационный ГА", res_gen, demo_graph)
     print_result("Стационарный ГА",  res_ss,  demo_graph)
+
+    # Случайная начальная раскраска для визуализации "до"
+    random.seed(1)
+    initial_chromosome = [random.randint(0, N_COLORS - 1)
+                          for _ in range(DEMO_GRAPH_SIZE)]
+
+    # Три графа рядом: случайная + Генерационный + Стационарный
+    print("\nОтрисовка раскраски графов ...")
+    draw_two_algo_results(
+        graph=demo_graph,
+        initial_chromosome=initial_chromosome,
+        result_gen=res_gen["best_chromosome"],
+        result_ss=res_ss["best_chromosome"],
+        n_colors=N_COLORS,
+        save_path="graph_coloring_results.png",
+    )
+
+    # Отдельно: до/после для каждого алгоритма
+    draw_comparison(
+        graph=demo_graph,
+        initial_chromosome=initial_chromosome,
+        result_chromosome=res_gen["best_chromosome"],
+        n_colors=N_COLORS,
+        algo_name="Генерационный ГА",
+        save_path="graph_coloring_generational.png",
+    )
+    draw_comparison(
+        graph=demo_graph,
+        initial_chromosome=initial_chromosome,
+        result_chromosome=res_ss["best_chromosome"],
+        n_colors=N_COLORS,
+        algo_name="Стационарный ГА",
+        save_path="graph_coloring_steady_state.png",
+    )
 
     # График сходимости
     print("\nПостроение графика сходимости ...")

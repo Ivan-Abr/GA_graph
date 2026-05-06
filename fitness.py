@@ -1,5 +1,4 @@
 import networkx as nx
-from networkx.classes import graph
 
 
 def count_conflicts(chromosome: list[int], graph: nx.Graph) -> int:

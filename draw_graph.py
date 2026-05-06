@@ -1,10 +1,7 @@
-from PIL.Image import Palette
-
 import networkx as nx
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
-import matplotlib.colors as mcolors
-import matplotlib.cm as cm
+
 
 PALETTE = [
     "#E74C3C", "#2ECC71", "#3498DB", "#F39C12",
@@ -84,14 +81,14 @@ def draw_graph_coloring(
         width=edge_widths,
         alpha=0.7,
     )
-    # Подписи вершин — только для небольших графов
+
     if graph.number_of_nodes() <= 30:
         nx.draw_networkx_labels(
             graph, pos, ax=ax,
             font_size=8, font_color="white", font_weight="bold",
         )
 
-    status = "✓ корректная" if conflicts == 0 else f"✗ конфликтов: {conflicts}"
+    status = "корректная" if conflicts == 0 else f"конфликтов: {conflicts}"
     ax.set_title(f"{title}\n{status}", fontsize=11, pad=8)
     ax.legend(
         handles=build_legend(n_colors, conflicts),
@@ -120,13 +117,9 @@ def draw_comparison(
         save_path: str | None = None,
         show: bool = True,
 ) -> None:
-    """
-    Два графа рядом: начальная (случайная) раскраска и результат алгоритма.
-    """
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
     fig.suptitle(f"Раскраска графа — {algo_name}", fontsize=14, fontweight="bold")
 
-    # Общие позиции вершин для обоих графов
     pos = nx.spring_layout(graph, seed=42, k=1.5 / (graph.number_of_nodes() ** 0.5))
 
     draw_graph_coloring(graph, initial_chromosome, n_colors,
@@ -153,10 +146,7 @@ def draw_two_algo_results(
         save_path: str | None = None,
         show: bool = True,
 ) -> None:
-    """
-    Три графа в ряд:
-      [Случайная раскраска] | [Генерационный ГА] | [Стационарный ГА]
-    """
+
     fig, axes = plt.subplots(1, 3, figsize=(19, 6))
     fig.suptitle(
         f"Раскраска графа  ({graph.number_of_nodes()} вершин, "

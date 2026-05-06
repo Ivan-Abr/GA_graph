@@ -35,7 +35,6 @@ def _mutate(
     mutant = chromosome[:]
     for i in range(len(mutant)):
         if random.random() < mutation_rate:
-            # выбираем другой цвет, чтобы мутация что-то меняла
             other_colors = list(range(n_colors))
             other_colors.remove(mutant[i])
             if other_colors:
@@ -53,37 +52,13 @@ def run_generational_ga(
     elite_size: int = 2,
     seed: int | None = None,
 ) -> dict:
-    """
-    Генерационный ГА для раскраски графа.
-
-    Parameters
-    ----------
-    graph           : граф NetworkX (вершины 0..N-1)
-    n_colors        : число допустимых цветов k
-    population_size : размер популяции
-    max_generations : максимальное число поколений
-    crossover_rate  : вероятность скрещивания пары родителей
-    mutation_rate   : вероятность мутации одного гена
-    tournament_size : размер турнира при отборе
-    elite_size      : число лучших особей, переходящих без изменений
-    seed            : зерно генератора (для воспроизводимости)
-
-    Returns
-    -------
-    dict с ключами:
-      best_chromosome  — лучшая найденная раскраска
-      best_conflicts   — число конфликтов в ней
-      history          — список (generation, min_conflicts) по поколениям
-      elapsed_time     — время работы в секундах
-      generations_run  — сколько поколений выполнено до остановки
-    """
+    global generation
     if seed is not None:
         random.seed(seed)
 
     n = graph.number_of_nodes()
     start_time = time.perf_counter()
 
-    # --- Инициализация ---
     population = [_random_chromosome(n, n_colors) for _ in range(population_size)]
     scores = [count_conflicts(ind, graph) for ind in population]
 
@@ -96,11 +71,9 @@ def run_generational_ga(
 
     for generation in range(1, max_generations + 1):
 
-        # --- Элитизм: сохраняем elite_size лучших ---
         elite_indices = sorted(range(population_size), key=lambda i: scores[i])[:elite_size]
         new_population = [population[i][:] for i in elite_indices]
 
-        # --- Заполняем остаток популяции потомками ---
         while len(new_population) < population_size:
             parent1 = _tournament_selection(population, scores, tournament_size)
             parent2 = _tournament_selection(population, scores, tournament_size)
@@ -117,11 +90,9 @@ def run_generational_ga(
             if len(new_population) < population_size:
                 new_population.append(child2)
 
-        # --- Полная замена популяции ---
         population = new_population
         scores = [count_conflicts(ind, graph) for ind in population]
 
-        # --- Обновление лучшего ---
         gen_best_idx = min(range(population_size), key=lambda i: scores[i])
         if scores[gen_best_idx] < best_conflicts:
             best_conflicts = scores[gen_best_idx]
@@ -129,7 +100,6 @@ def run_generational_ga(
 
         history.append((generation, best_conflicts))
 
-        # --- Ранняя остановка ---
         if best_conflicts == 0:
             break
 

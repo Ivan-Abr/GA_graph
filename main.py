@@ -1,74 +1,42 @@
-
 import random
-import time
 import statistics
 
 import networkx as nx
 import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 
-from fitness import count_conflicts, is_valid_coloring, num_colors_used
+from fitness import  is_valid_coloring, num_colors_used
 from ga_generational import run_generational_ga
 from ga_steady_state import run_steady_state_ga
-from draw_graph import draw_two_algo_results, draw_comparison
-
-
-# ===========================================================================
-# 1. ГЕНЕРАТОРЫ ГРАФОВ
-# ===========================================================================
+from draw_graph import draw_two_algo_results
 
 def make_random_graph(n_vertices: int, edge_prob: float = 0.4, seed: int | None = None) -> nx.Graph:
-    """Граф Эрдёша–Реньи: каждое ребро присутствует с вероятностью edge_prob."""
     return nx.erdos_renyi_graph(n_vertices, edge_prob, seed=seed)
 
 
 def make_cycle_graph(n_vertices: int) -> nx.Graph:
-    """Простой цикл — хроматическое число 2 или 3."""
     return nx.cycle_graph(n_vertices)
 
 
 def make_petersen_graph() -> nx.Graph:
-    """Граф Петерсена — хроматическое число 3."""
     return nx.petersen_graph()
 
 
 def make_complete_graph(n_vertices: int) -> nx.Graph:
-    """Полный граф — хроматическое число = n."""
     return nx.complete_graph(n_vertices)
 
 
 def make_grid_graph(rows: int, cols: int) -> nx.Graph:
-    """Решётка rows×cols — хроматическое число 2."""
     g = nx.grid_2d_graph(rows, cols)
     return nx.convert_node_labels_to_integers(g)
 
-
-# ===========================================================================
-# 2. ЗАПУСК ОДНОГО ЭКСПЕРИМЕНТА
-# ===========================================================================
-
 def run_experiment(
-    algorithm: str,          # "generational" | "steady_state"
+    algorithm: str,
     graph: nx.Graph,
     n_colors: int,
     n_runs: int = 5,
     **algo_kwargs,
 ) -> dict:
-    """
-    Запускает алгоритм n_runs раз на одном графе и собирает статистику.
 
-    Returns
-    -------
-    dict:
-      times         — список времён каждого запуска (сек)
-      conflicts     — список best_conflicts каждого запуска
-      mean_time     — среднее время
-      mean_conflicts— средние конфликты
-      std_time      — стд. откл. времени
-      std_conflicts — стд. откл. конфликтов
-      best_history  — история лучшего (по конфликтам) запуска
-      best_result   — полный результат лучшего запуска
-    """
     algo_fn = {
         "generational": run_generational_ga,
         "steady_state": run_steady_state_ga,
@@ -76,7 +44,7 @@ def run_experiment(
 
     results = []
     for run_i in range(n_runs):
-        seed = run_i * 42        # воспроизводимо, но каждый запуск разный
+        seed = run_i * 42
         res = algo_fn(graph, n_colors, seed=seed, **algo_kwargs)
         results.append(res)
 
@@ -96,11 +64,6 @@ def run_experiment(
         "best_result":    best_result,
     }
 
-
-# ===========================================================================
-# 3. СРАВНИТЕЛЬНЫЙ ЭКСПЕРИМЕНТ ПО РАЗМЕРНОСТИ
-# ===========================================================================
-
 def compare_by_size(
     sizes: list[int],
     n_colors: int = 4,
@@ -109,17 +72,7 @@ def compare_by_size(
     max_generations: int = 300,
     population_size: int = 80,
 ) -> dict:
-    """
-    Для каждого числа вершин из `sizes` запускает оба алгоритма и
-    собирает среднее время и среднее число конфликтов.
 
-    Returns
-    -------
-    dict с ключами:
-      sizes, gen_times, ss_times,
-      gen_conflicts, ss_conflicts,
-      gen_std_times, ss_std_times
-    """
     gen_times, ss_times = [], []
     gen_conflicts, ss_conflicts = [], []
     gen_std_times, ss_std_times = [], []
@@ -161,9 +114,6 @@ def compare_by_size(
     }
 
 
-# ===========================================================================
-# 4. ПОСТРОЕНИЕ ГРАФИКОВ
-# ===========================================================================
 
 def plot_convergence(
     gen_history: list[tuple[int, int]],
@@ -171,14 +121,7 @@ def plot_convergence(
     title: str = "Сходимость алгоритмов",
     save_path: str | None = None,
 ) -> None:
-    """
-    График: число конфликтов (целевая функция) от номера поколения.
 
-    Parameters
-    ----------
-    gen_history : [(generation, conflicts), ...]  для генерационного ГА
-    ss_history  : то же для стационарного ГА
-    """
     fig, ax = plt.subplots(figsize=(9, 5))
 
     gen_x = [h[0] for h in gen_history]
@@ -213,7 +156,6 @@ def plot_time_vs_size(
     """
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
 
-    # --- Левый: время ---
     ax = axes[0]
     ax.errorbar(
         data["sizes"], data["gen_times"],
@@ -233,7 +175,6 @@ def plot_time_vs_size(
     ax.legend(fontsize=10)
     ax.grid(True, alpha=0.3)
 
-    # --- Правый: качество ---
     ax2 = axes[1]
     ax2.plot(data["sizes"], data["gen_conflicts"],
              color="#E74C3C", linewidth=2, marker="o",
@@ -255,10 +196,6 @@ def plot_time_vs_size(
     plt.show()
 
 
-# ===========================================================================
-# 5. ВЫВОД РЕЗУЛЬТАТА В КОНСОЛЬ
-# ===========================================================================
-
 def print_result(name: str, result: dict, graph: nx.Graph) -> None:
     chrom    = result["best_chromosome"]
     conflicts = result["best_conflicts"]
@@ -273,34 +210,26 @@ def print_result(name: str, result: dict, graph: nx.Graph) -> None:
     print(f"  Поколений выполнено : {gens}")
     print(f"  Время               : {time_s:.4f} сек")
     print(f"  Конфликтов          : {conflicts}")
-    print(f"  Корректная раскраска: {'ДА ✓' if valid else 'НЕТ ✗'}")
+    print(f"  Корректная раскраска: {'ДА' if valid else 'НЕТ'}")
     print(f"  Использовано цветов : {colors}")
     print(f"  Раскраска (первые 20 вершин): {chrom[:20]} ...")
 
 
-# ===========================================================================
-# 6. ТОЧКА ВХОДА
-# ===========================================================================
+
 
 if __name__ == "__main__":
 
-    # ------------------------------------------------------------------
-    # ПАРАМЕТРЫ ЭКСПЕРИМЕНТА — меняйте здесь
-    # ------------------------------------------------------------------
-    DEMO_GRAPH_SIZE  = 15       # вершин для демонстрации сходимости
-    N_COLORS         = 4        # число цветов
-    EDGE_PROB        = 0.2      # плотность рёбер
+    DEMO_GRAPH_SIZE  = 15
+    N_COLORS         = 4
+    EDGE_PROB        = 0.2
     POPULATION_SIZE  = 80
     MAX_GENERATIONS  = 400
-    N_RUNS           = 5        # запусков для статистики
+    N_RUNS           = 5
 
-    # Размерности для сравнительного графика (время vs размер)
     SIZES = [10, 20, 30, 50, 75, 100]
-    # ------------------------------------------------------------------
 
     random.seed(0)
 
-    # ---- Демонстрация на одном графе ----
     print("\n" + "="*55)
     print("  ДЕМОНСТРАЦИЯ НА ОДНОМ ГРАФЕ")
     print("="*55)
@@ -328,12 +257,10 @@ if __name__ == "__main__":
     print_result("Генерационный ГА", res_gen, demo_graph)
     print_result("Стационарный ГА",  res_ss,  demo_graph)
 
-    # Случайная начальная раскраска для визуализации "до"
     random.seed(1)
     initial_chromosome = [random.randint(0, N_COLORS - 1)
                           for _ in range(DEMO_GRAPH_SIZE)]
 
-    # Три графа рядом: случайная + Генерационный + Стационарный
     print("\nОтрисовка раскраски графов ...")
     draw_two_algo_results(
         graph=demo_graph,
@@ -344,25 +271,6 @@ if __name__ == "__main__":
         save_path="graph_coloring_results.png",
     )
 
-    # Отдельно: до/после для каждого алгоритма
-    draw_comparison(
-        graph=demo_graph,
-        initial_chromosome=initial_chromosome,
-        result_chromosome=res_gen["best_chromosome"],
-        n_colors=N_COLORS,
-        algo_name="Генерационный ГА",
-        save_path="graph_coloring_generational.png",
-    )
-    draw_comparison(
-        graph=demo_graph,
-        initial_chromosome=initial_chromosome,
-        result_chromosome=res_ss["best_chromosome"],
-        n_colors=N_COLORS,
-        algo_name="Стационарный ГА",
-        save_path="graph_coloring_steady_state.png",
-    )
-
-    # График сходимости
     print("\nПостроение графика сходимости ...")
     plot_convergence(
         gen_history=res_gen["history"],

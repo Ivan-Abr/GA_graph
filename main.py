@@ -4,10 +4,11 @@ import statistics
 import networkx as nx
 import matplotlib.pyplot as plt
 
-from fitness import  is_valid_coloring, num_colors_used
+from fitness import is_valid_coloring, num_colors_used
 from ga_generational import run_generational_ga
 from ga_steady_state import run_steady_state_ga
-from draw_graph import draw_two_algo_results
+from em_lamark import run_lamarck_ga
+from draw_graph import draw_comparison
 
 def make_random_graph(n_vertices: int, edge_prob: float = 0.4, seed: int | None = None) -> nx.Graph:
     return nx.erdos_renyi_graph(n_vertices, edge_prob, seed=seed)
@@ -40,11 +41,12 @@ def run_experiment(
     algo_fn = {
         "generational": run_generational_ga,
         "steady_state": run_steady_state_ga,
+        "lamarck":      run_lamarck_ga,
     }[algorithm]
 
     results = []
     for run_i in range(n_runs):
-        seed = run_i * 42
+        seed = run_i * 42        # воспроизводимо, но каждый запуск разный
         res = algo_fn(graph, n_colors, seed=seed, **algo_kwargs)
         results.append(res)
 
@@ -90,27 +92,35 @@ def compare_by_size(
 
         res_gen = run_experiment("generational", graph, **kwargs)
         res_ss  = run_experiment("steady_state",  graph, **kwargs)
+        res_lam = run_experiment("lamarck",        graph, **kwargs)
 
         gen_times.append(res_gen["mean_time"])
         ss_times.append(res_ss["mean_time"])
+        lam_times.append(res_lam["mean_time"])
         gen_conflicts.append(res_gen["mean_conflicts"])
         ss_conflicts.append(res_ss["mean_conflicts"])
+        lam_conflicts.append(res_lam["mean_conflicts"])
         gen_std_times.append(res_gen["std_time"])
         ss_std_times.append(res_ss["std_time"])
+        lam_std_times.append(res_lam["std_time"])
 
         print(
-            f"Gen: {res_gen['mean_time']:.3f}s / {res_gen['mean_conflicts']:.1f} конф. | "
-            f"SS: {res_ss['mean_time']:.3f}s / {res_ss['mean_conflicts']:.1f} конф."
+            f"Gen: {res_gen['mean_time']:.3f}s/{res_gen['mean_conflicts']:.1f}к | "
+            f"SS: {res_ss['mean_time']:.3f}s/{res_ss['mean_conflicts']:.1f}к | "
+            f"Lam: {res_lam['mean_time']:.3f}s/{res_lam['mean_conflicts']:.1f}к"
         )
 
     return {
-        "sizes": sizes,
+        "sizes":          sizes,
         "gen_times":      gen_times,
         "ss_times":       ss_times,
+        "lam_times":      lam_times,
         "gen_conflicts":  gen_conflicts,
         "ss_conflicts":   ss_conflicts,
+        "lam_conflicts":  lam_conflicts,
         "gen_std_times":  gen_std_times,
         "ss_std_times":   ss_std_times,
+        "lam_std_times":  lam_std_times,
     }
 
 
@@ -118,21 +128,22 @@ def compare_by_size(
 def plot_convergence(
     gen_history: list[tuple[int, int]],
     ss_history:  list[tuple[int, int]],
+    lam_history: list[tuple[int, int]],
     title: str = "Сходимость алгоритмов",
     save_path: str | None = None,
 ) -> None:
 
     fig, ax = plt.subplots(figsize=(9, 5))
 
-    gen_x = [h[0] for h in gen_history]
-    gen_y = [h[1] for h in gen_history]
-    ss_x  = [h[0] for h in ss_history]
-    ss_y  = [h[1] for h in ss_history]
-
-    ax.plot(gen_x, gen_y, color="#E74C3C", linewidth=2,
-            marker="o", markersize=3, label="Генерационный ГА")
-    ax.plot(ss_x,  ss_y,  color="#2980B9", linewidth=2,
-            marker="s", markersize=3, label="Стационарный ГА")
+    for history, color, marker, label in [
+        (gen_history, "#E74C3C", "o", "Генерационный ГА"),
+        (ss_history,  "#2980B9", "s", "Стационарный ГА"),
+        (lam_history, "#27AE60", "^", "Ламарковский ГА"),
+    ]:
+        x = [h[0] for h in history]
+        y = [h[1] for h in history]
+        ax.plot(x, y, color=color, linewidth=2,
+                marker=marker, markersize=3, label=label)
 
     ax.set_xlabel("Поколение", fontsize=12)
     ax.set_ylabel("Число конфликтов", fontsize=12)
@@ -156,32 +167,32 @@ def plot_time_vs_size(
     """
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
 
+    algo_styles = [
+        ("gen", "#E74C3C", "o", "МЭ Дарвина (Генерационный ГА)"),
+        ("ss",  "#2980B9", "s", "МЭ Дарвина (Стационарный ГА)"),
+        ("lam", "#27AE60", "^", "МЭ Ламарка"),
+    ]
+
+    # --- Левый: время ---
     ax = axes[0]
-    ax.errorbar(
-        data["sizes"], data["gen_times"],
-        yerr=data["gen_std_times"],
-        color="#E74C3C", linewidth=2, marker="o",
-        capsize=4, label="Генерационный ГА",
-    )
-    ax.errorbar(
-        data["sizes"], data["ss_times"],
-        yerr=data["ss_std_times"],
-        color="#2980B9", linewidth=2, marker="s",
-        capsize=4, label="Стационарный ГА",
-    )
+    for key, color, marker, label in algo_styles:
+        ax.errorbar(
+            data["sizes"], data[f"{key}_times"],
+            yerr=data[f"{key}_std_times"],
+            color=color, linewidth=2, marker=marker,
+            capsize=4, label=label,
+        )
     ax.set_xlabel("Число вершин", fontsize=12)
     ax.set_ylabel("Время (сек)", fontsize=12)
     ax.set_title("Время от размерности задачи", fontsize=13)
     ax.legend(fontsize=10)
     ax.grid(True, alpha=0.3)
 
+    # --- Правый: качество ---
     ax2 = axes[1]
-    ax2.plot(data["sizes"], data["gen_conflicts"],
-             color="#E74C3C", linewidth=2, marker="o",
-             label="Генерационный ГА")
-    ax2.plot(data["sizes"], data["ss_conflicts"],
-             color="#2980B9", linewidth=2, marker="s",
-             label="Стационарный ГА")
+    for key, color, marker, label in algo_styles:
+        ax2.plot(data["sizes"], data[f"{key}_conflicts"],
+                 color=color, linewidth=2, marker=marker, label=label)
     ax2.set_xlabel("Число вершин", fontsize=12)
     ax2.set_ylabel("Среднее число конфликтов", fontsize=12)
     ax2.set_title("Качество решения от размерности", fontsize=13)
@@ -218,12 +229,11 @@ def print_result(name: str, result: dict, graph: nx.Graph) -> None:
 
 
 if __name__ == "__main__":
-
-    DEMO_GRAPH_SIZE  = 15
+    DEMO_GRAPH_SIZE  = 20
     N_COLORS         = 4
-    EDGE_PROB        = 0.2
+    EDGE_PROB        = 0.3
     POPULATION_SIZE  = 80
-    MAX_GENERATIONS  = 400
+    MAX_GENERATIONS  = 200
     N_RUNS           = 5
 
     SIZES = [10, 20, 30, 50, 75, 100]
@@ -238,7 +248,7 @@ if __name__ == "__main__":
           f"{demo_graph.number_of_edges()} рёбер, "
           f"{N_COLORS} цветов")
 
-    print("\n[1/2] Генерационный ГА ...")
+    print("\n[1/3] Генерационный ГА ...")
     res_gen = run_generational_ga(
         demo_graph, n_colors=N_COLORS,
         population_size=POPULATION_SIZE,
@@ -246,7 +256,7 @@ if __name__ == "__main__":
         seed=42,
     )
 
-    print("[2/2] Стационарный ГА ...")
+    print("[2/3] Стационарный ГА ...")
     res_ss = run_steady_state_ga(
         demo_graph, n_colors=N_COLORS,
         population_size=POPULATION_SIZE,
@@ -254,32 +264,57 @@ if __name__ == "__main__":
         seed=42,
     )
 
-    print_result("Генерационный ГА", res_gen, demo_graph)
-    print_result("Стационарный ГА",  res_ss,  demo_graph)
+    print("[3/3] МЭ Ламарка ...")
+    res_lam = run_lamarck_ga(
+        demo_graph, n_colors=N_COLORS,
+        population_size=POPULATION_SIZE,
+        max_generations=MAX_GENERATIONS,
+        seed=42,
+    )
+
+    print_result("МЭ Дарвина (Генерационный ГА)", res_gen, demo_graph)
+    print_result("МЭ Дарвина (Стационарный ГА)",  res_ss,  demo_graph)
+    print_result("МЭ Ламарка",  res_lam, demo_graph)
 
     random.seed(1)
     initial_chromosome = [random.randint(0, N_COLORS - 1)
                           for _ in range(DEMO_GRAPH_SIZE)]
 
     print("\nОтрисовка раскраски графов ...")
-    draw_two_algo_results(
+    draw_comparison(
         graph=demo_graph,
         initial_chromosome=initial_chromosome,
-        result_gen=res_gen["best_chromosome"],
-        result_ss=res_ss["best_chromosome"],
+        result_chromosome=res_gen["best_chromosome"],
         n_colors=N_COLORS,
-        save_path="graph_coloring_results.png",
+        algo_name="МЭ Дарвина (Генерационный ГА)",
+        save_path="graph_coloring_generational.png",
+    )
+    draw_comparison(
+        graph=demo_graph,
+        initial_chromosome=initial_chromosome,
+        result_chromosome=res_ss["best_chromosome"],
+        n_colors=N_COLORS,
+        algo_name="МЭ Дарвина (Стационарный ГА)",
+        save_path="graph_coloring_steady_state.png",
+    )
+    draw_comparison(
+        graph=demo_graph,
+        initial_chromosome=initial_chromosome,
+        result_chromosome=res_lam["best_chromosome"],
+        n_colors=N_COLORS,
+        algo_name="МЭ Ламарка",
+        save_path="graph_coloring_lamarck.png",
     )
 
     print("\nПостроение графика сходимости ...")
     plot_convergence(
         gen_history=res_gen["history"],
         ss_history=res_ss["history"],
+        lam_history=res_lam["history"],
         title=f"Сходимость ГА (граф {DEMO_GRAPH_SIZE} вершин, {N_COLORS} цвета)",
         save_path="convergence.png",
     )
 
-    # ---- Сравнение по размерности ----
     print("\n" + "="*55)
     print("  СРАВНЕНИЕ ПО РАЗМЕРНОСТИ ЗАДАЧИ")
     print("="*55)

@@ -47,14 +47,14 @@ def build_legend(n_colors: int, conflicts: int | None = None) -> list:
     return handles
 
 def draw_graph_coloring(
-        graph: nx.Graph,
-        chromosome: list[int],
-        n_colors: int,
-        title: str = "Раскраска графа",
-        ax: plt.Axes | None = None,
-        pos: dict | None = None,
-        show: bool = True,
-        save_path: str | None = None,
+    graph: nx.Graph,
+    chromosome: list[int],
+    n_colors: int,
+    title: str = "Раскраска графа",
+    ax: plt.Axes | None = None,
+    pos: dict | None = None,
+    show: bool = True,
+    save_path: str | None = None,
 ) -> dict:
     from fitness import count_conflicts
 
@@ -109,13 +109,13 @@ def draw_graph_coloring(
 
 
 def draw_comparison(
-        graph: nx.Graph,
-        initial_chromosome: list[int],
-        result_chromosome: list[int],
-        n_colors: int,
-        algo_name: str = "ГА",
-        save_path: str | None = None,
-        show: bool = True,
+    graph: nx.Graph,
+    initial_chromosome: list[int],
+    result_chromosome: list[int],
+    n_colors: int,
+    algo_name: str = "ГА",
+    save_path: str | None = None,
+    show: bool = True,
 ) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
     fig.suptitle(f"Раскраска графа — {algo_name}", fontsize=14, fontweight="bold")
@@ -137,34 +137,50 @@ def draw_comparison(
         plt.show()
 
 
-def draw_two_algo_results(
-        graph: nx.Graph,
-        initial_chromosome: list[int],
-        result_gen: list[int],
-        result_ss: list[int],
-        n_colors: int,
-        save_path: str | None = None,
-        show: bool = True,
+def draw_all_algo_results(
+    graph: nx.Graph,
+    initial_chromosome: list[int],
+    results: dict[str, list[int]],
+    n_colors: int,
+    save_path: str | None = None,
+    show: bool = True,
 ) -> None:
+    n_algos = len(results)
+    n_cols = min(3, n_algos + 1)          # не более 3 в ряду
+    n_rows = (n_algos + 1 + n_cols - 1) // n_cols
 
-    fig, axes = plt.subplots(1, 3, figsize=(19, 6))
+    fig, axes = plt.subplots(n_rows, n_cols,
+                             figsize=(6 * n_cols, 5.5 * n_rows))
     fig.suptitle(
         f"Раскраска графа  ({graph.number_of_nodes()} вершин, "
         f"{graph.number_of_edges()} рёбер, {n_colors} цвета)",
         fontsize=13, fontweight="bold",
     )
 
+    # Выравниваем axes в плоский список
+    if n_rows == 1 and n_cols == 1:
+        axes_flat = [axes]
+    elif n_rows == 1 or n_cols == 1:
+        axes_flat = list(axes.flat) if hasattr(axes, 'flat') else [axes]
+    else:
+        axes_flat = list(axes.flat)
+
     pos = nx.spring_layout(graph, seed=42, k=1.5 / (graph.number_of_nodes() ** 0.5))
 
+    # Первый: начальная раскраска
     draw_graph_coloring(graph, initial_chromosome, n_colors,
                         title="Начальная (случайная)",
-                        ax=axes[0], pos=pos)
-    draw_graph_coloring(graph, result_gen, n_colors,
-                        title="Генерационный ГА",
-                        ax=axes[1], pos=pos)
-    draw_graph_coloring(graph, result_ss, n_colors,
-                        title="Стационарный ГА",
-                        ax=axes[2], pos=pos)
+                        ax=axes_flat[0], pos=pos)
+
+    # Остальные: результаты алгоритмов
+    for idx, (algo_name, chromosome) in enumerate(results.items(), start=1):
+        draw_graph_coloring(graph, chromosome, n_colors,
+                            title=algo_name,
+                            ax=axes_flat[idx], pos=pos)
+
+    # Скрываем лишние оси если есть
+    for idx in range(n_algos + 1, len(axes_flat)):
+        axes_flat[idx].set_visible(False)
 
     plt.tight_layout()
     if save_path:
